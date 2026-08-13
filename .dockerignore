@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+output/
+output_*/
+prototype/output/
+prototype/test_input.jpg
+*.jpg
+*.png
+.git/
+.workbuddy/

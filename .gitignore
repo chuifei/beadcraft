@@ -1,0 +1,12 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+output/
+output_*/
+prototype/output/
+prototype/test_input.jpg
+*.egg-info/
+.workbuddy/
+.idea/
+.vscode/

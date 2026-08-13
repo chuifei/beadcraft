@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BeadCraft - 图片转拼豆图纸</title>
+<style>
+/* ========================================
+   全局样式
+   ======================================== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #0f0f1a;
+  --surface: #1a1a2e;
+  --surface-hover: #222240;
+  --border: #2d2d4a;
+  --accent: #7c5cfc;
+  --accent-hover: #6b4de6;
+  --accent-light: rgba(124, 92, 252, 0.15);
+  --text: #e0e0e8;
+  --text-dim: #8888a0;
+  --success: #4caf50;
+  --danger: #ef5350;
+  --radius: 12px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  padding: 20px;
+}
+
+/* ========================================
+   头部
+   ======================================== */
+header {
+  text-align: center;
+  padding: 40px 20px 30px;
+}
+header h1 {
+  font-size: 2.4rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #7c5cfc 0%, #c084fc 50%, #f472b6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  letter-spacing: -0.02em;
+}
+header p {
+  color: var(--text-dim);
+  margin-top: 8px;
+  font-size: 0.95rem;
+}
+
+/* ========================================
+   主布局
+   ======================================== */
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+@media (max-width: 860px) {
+  .container { grid-template-columns: 1fr; }
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+}
+
+/* ========================================
+   上传区
+   ======================================== */
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 40px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+.upload-zone:hover, .upload-zone.dragover {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+.upload-zone .upload-icon {
+  width: 48px; height: 48px;
+  margin: 0 auto 12px;
+  opacity: 0.6;
+}
+.upload-zone p { color: var(--text-dim); font-size: 0.9rem; }
+.upload-zone .filename {
+  color: var(--accent);
+  font-weight: 600;
+  margin-top: 8px;
+  word-break: break-all;
+}
+.upload-zone input[type="file"] {
+  position: absolute; inset: 0;
+  opacity: 0; cursor: pointer;
+}
+
+/* 图片预览 */
+.preview-thumb {
+  margin-top: 16px;
+  border-radius: 8px;
+  max-width: 100%;
+  display: none;
+}
+.preview-thumb.show { display: block; }
+
+/* ========================================
+   设置面板
+   ======================================== */
+.settings { display: flex; flex-direction: column; gap: 18px; }
+.settings h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+.field select, .field input[type="number"] {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  color: var(--text);
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.field select:focus, .field input[type="number"]:focus {
+  border-color: var(--accent);
+}
+.field select { cursor: pointer; }
+
+/* 开关 */
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.toggle-row span { font-size: 0.9rem; color: var(--text); }
+.switch {
+  position: relative;
+  width: 44px; height: 24px;
+  cursor: pointer;
+}
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider {
+  position: absolute; inset: 0;
+  background: var(--border);
+  border-radius: 12px;
+  transition: 0.2s;
+}
+.slider::before {
+  content: "";
+  position: absolute;
+  width: 18px; height: 18px;
+  left: 3px; top: 3px;
+  background: white;
+  border-radius: 50%;
+  transition: 0.2s;
+}
+.switch input:checked + .slider { background: var(--accent); }
+.switch input:checked + .slider::before { transform: translateX(20px); }
+
+/* 提示信息 */
+.hint {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+
+/* ========================================
+   按钮
+   ======================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 24px;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-decoration: none;
+}
+.btn-primary {
+  background: var(--accent);
+  color: white;
+}
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-secondary {
+  background: var(--surface-hover);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover { background: var(--border); }
+.btn-sm { padding: 8px 16px; font-size: 0.85rem; }
+.btn-full { width: 100%; }
+
+/* ========================================
+   加载状态
+   ======================================== */
+.loading {
+  display: none;
+  text-align: center;
+  padding: 20px;
+}
+.loading.show { display: block; }
+.spinner {
+  width: 40px; height: 40px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  margin: 0 auto 12px;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading p { color: var(--text-dim); font-size: 0.9rem; }
+
+/* ========================================
+   结果区
+   ======================================== */
+.results {
+  grid-column: 1 / -1;
+  display: none;
+}
+.results.show { display: block; }
+
+.result-section {
+  margin-bottom: 24px;
+}
+.result-section h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: var(--text);
+}
+
+.result-images {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+@media (max-width: 860px) {
+  .result-images { grid-template-columns: 1fr; }
+}
+
+.result-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.result-card h4 {
+  font-size: 0.9rem;
+  color: var(--text-dim);
+  margin-bottom: 10px;
+  font-weight: 500;
+}
+.result-card img {
+  max-width: 100%;
+  border-radius: 8px;
+  display: block;
+}
+.result-card .actions {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+}
+
+/* ========================================
+   颜色统计表
+   ======================================== */
+.stats-summary {
+  display: flex;
+  gap: 24px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.stat-item {
+  text-align: center;
+}
+.stat-item .value {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+.stat-item .label {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.color-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.color-table th {
+  text-align: left;
+  padding: 10px 12px;
+  color: var(--text-dim);
+  font-weight: 500;
+  border-bottom: 1px solid var(--border);
+}
+.color-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.color-table tr:hover td { background: var(--surface-hover); }
+.color-chip {
+  display: inline-block;
+  width: 20px; height: 20px;
+  border-radius: 4px;
+  vertical-align: middle;
+  margin-right: 8px;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.bar-container {
+  width: 100%;
+  height: 8px;
+  background: var(--bg);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 4px;
+  transition: width 0.3s;
+}
+
+/* ========================================
+   错误提示
+   ======================================== */
+.error-msg {
+  display: none;
+  background: rgba(239, 83, 80, 0.1);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+  margin-bottom: 16px;
+}
+.error-msg.show { display: block; }
+
+/* 滚动条美化 */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>BeadCraft</h1>
+  <p>上传图片，一键生成拼豆图纸</p>
+</header>
+
+<div class="container">
+  <!-- ====== 左列：上传 + 设置 ====== -->
+  <div class="card">
+    <div class="upload-zone" id="uploadZone">
+      <svg class="upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <p>点击或拖拽图片到此处上传</p>
+      <p class="filename" id="filename"></p>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
+
+    <img class="preview-thumb" id="previewThumb" alt="预览">
+
+    <div class="settings" style="margin-top: 24px;">
+      <h2>参数设置</h2>
+
+      <div class="field">
+        <label>匹配方法</label>
+        <select id="methodSelect">
+          <option value="delta_e">CIEDE2000 色差（推荐，最精准）</option>
+          <option value="lab">Lab 欧氏距离</option>
+          <option value="rgb">RGB 欧氏距离</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>KMeans 颜色量化（0 = 关闭，推荐 12~24）</label>
+        <input type="number" id="kmeansInput" value="0" min="0" max="48" step="1">
+        <span class="hint">限制颜色种类数，值越小颜色越少越容易采购拼豆</span>
+      </div>
+
+      <div class="field">
+        <label>网格大小</label>
+        <input type="number" id="gridInput" value="24" min="8" max="64" step="1">
+        <span class="hint">拼豆底板尺寸，常见为 24x24 或 29x29</span>
+      </div>
+
+      <div class="toggle-row">
+        <span>孤立杂色点降噪</span>
+        <label class="switch">
+          <input type="checkbox" id="denoiseToggle" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <button class="btn btn-primary btn-full" id="generateBtn" disabled>
+        生成拼豆图纸
+      </button>
+
+      <div class="error-msg" id="errorMsg"></div>
+    </div>
+  </div>
+
+  <!-- ====== 右列：加载状态 ====== -->
+  <div class="card" id="rightPanel">
+    <div class="loading" id="loadingState">
+      <div class="spinner"></div>
+      <p id="loadingText">正在处理图片...</p>
+    </div>
+
+    <div id="placeholderState">
+      <div style="text-align:center; padding:60px 20px; color: var(--text-dim);">
+        <svg style="width:64px;height:64px;opacity:0.3;margin-bottom:16px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <line x1="9" y1="3" x2="9" y2="21"/>
+          <line x1="15" y1="3" x2="15" y2="21"/>
+          <line x1="3" y1="9" x2="21" y2="9"/>
+          <line x1="3" y1="15" x2="21" y2="15"/>
+        </svg>
+        <p style="font-size: 0.95rem;">上传图片并点击"生成"后，</p>
+        <p style="font-size: 0.95rem;">结果会显示在这里</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== 结果区（横跨两列）====== -->
+  <div class="results" id="resultsSection">
+    <div class="card">
+      <div class="stats-summary" id="statsSummary"></div>
+
+      <div class="result-section">
+        <h3>图片对比</h3>
+        <div class="result-images">
+          <div class="result-card">
+            <h4>像素化预览</h4>
+            <img id="pixelatedImg" alt="像素化预览">
+          </div>
+          <div class="result-card">
+            <h4>拼豆图纸</h4>
+            <img id="patternSheetImg" alt="拼豆图纸">
+            <div class="actions">
+              <a class="btn btn-secondary btn-sm" id="downloadSheetBtn" download="beadcraft_pattern_sheet.png">
+                下载图纸 PNG
+              </a>
+              <button class="btn btn-secondary btn-sm" id="downloadMatrixBtn">
+                下载色号矩阵 JSON
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="result-section">
+        <h3>颜色统计</h3>
+        <table class="color-table" id="colorTable">
+          <thead>
+            <tr>
+              <th>色号</th>
+              <th>数量</th>
+              <th>占比</th>
+              <th>分布</th>
+              <th>颜色</th>
+            </tr>
+          </thead>
+          <tbody id="colorTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========================================
+// DOM 引用
+// ========================================
+const fileInput = document.getElementById('fileInput');
+const uploadZone = document.getElementById('uploadZone');
+const filenameEl = document.getElementById('filename');
+const previewThumb = document.getElementById('previewThumb');
+const generateBtn = document.getElementById('generateBtn');
+const loadingState = document.getElementById('loadingState');
+const loadingText = document.getElementById('loadingText');
+const placeholderState = document.getElementById('placeholderState');
+const resultsSection = document.getElementById('resultsSection');
+const errorMsg = document.getElementById('errorMsg');
+
+let selectedFile = null;
+let lastResult = null;
+
+// ========================================
+// 文件上传逻辑
+// ========================================
+fileInput.addEventListener('change', (e) => {
+  if (e.target.files.length > 0) {
+    handleFileSelect(e.target.files[0]);
+  }
+});
+
+// 拖拽支持
+uploadZone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  uploadZone.classList.add('dragover');
+});
+uploadZone.addEventListener('dragleave', () => {
+  uploadZone.classList.remove('dragover');
+});
+uploadZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  if (e.dataTransfer.files.length > 0) {
+    const file = e.dataTransfer.files[0];
+    if (file.type.startsWith('image/')) {
+      handleFileSelect(file);
+    } else {
+      showError('请上传图片文件（JPG/PNG）');
+    }
+  }
+});
+
+function handleFileSelect(file) {
+  selectedFile = file;
+  filenameEl.textContent = file.name;
+  errorMsg.classList.remove('show');
+
+  // 显示缩略预览
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    previewThumb.src = e.target.result;
+    previewThumb.classList.add('show');
+  };
+  reader.readAsDataURL(file);
+
+  generateBtn.disabled = false;
+}
+
+// ========================================
+// 生成按钮
+// ========================================
+generateBtn.addEventListener('click', async () => {
+  if (!selectedFile) return;
+
+  // 切换 UI 状态
+  generateBtn.disabled = true;
+  generateBtn.textContent = '处理中...';
+  placeholderState.style.display = 'none';
+  resultsSection.classList.remove('show');
+  errorMsg.classList.remove('show');
+  loadingState.classList.add('show');
+
+  // 构建表单
+  const formData = new FormData();
+  formData.append('image', selectedFile);
+  formData.append('method', document.getElementById('methodSelect').value);
+  formData.append('kmeans', document.getElementById('kmeansInput').value);
+  formData.append('denoise', document.getElementById('denoiseToggle').checked ? 'true' : 'false');
+  formData.append('grid', document.getElementById('gridInput').value);
+
+  try {
+    const resp = await fetch('/api/process', {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.detail || `服务器错误 (${resp.status})`);
+    }
+
+    const data = await resp.json();
+    lastResult = data;
+    renderResults(data);
+
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    generateBtn.disabled = false;
+    generateBtn.textContent = '生成拼豆图纸';
+    loadingState.classList.remove('show');
+  }
+});
+
+// ========================================
+// 渲染结果
+// ========================================
+function renderResults(data) {
+  // 像素化预览
+  if (data.pixelated) {
+    document.getElementById('pixelatedImg').src = 'data:image/png;base64,' + data.pixelated;
+  }
+
+  // 拼豆图纸
+  if (data.pattern_sheet) {
+    const sheetImg = document.getElementById('patternSheetImg');
+    sheetImg.src = 'data:image/png;base64,' + data.pattern_sheet;
+    document.getElementById('downloadSheetBtn').href = sheetImg.src;
+  }
+
+  // 统计信息
+  if (data.statistics) {
+    renderStats(data.statistics);
+  }
+
+  // 下载矩阵
+  if (data.matrix) {
+    document.getElementById('downloadMatrixBtn').onclick = () => {
+      const blob = new Blob([JSON.stringify(data.matrix, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'color_matrix.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+  }
+
+  resultsSection.classList.add('show');
+  resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ========================================
+// 渲染颜色统计
+// ========================================
+function renderStats(stats) {
+  // 汇总数字
+  const summary = document.getElementById('statsSummary');
+  summary.innerHTML = `
+    <div class="stat-item">
+      <div class="value">${stats.colorCount}</div>
+      <div class="label">颜色种类</div>
+    </div>
+    <div class="stat-item">
+      <div class="value">${stats.totalBeads}</div>
+      <div class="label">拼豆总数</div>
+    </div>
+    <div class="stat-item">
+      <div class="value">${stats.gridSize}×${stats.gridSize}</div>
+      <div class="label">网格尺寸</div>
+    </div>
+    <div class="stat-item">
+      <div class="value" style="font-size: 0.9rem; padding-top: 6px;">${stats.method}</div>
+      <div class="label">匹配方法</div>
+    </div>
+  `;
+
+  // 颜色表格
+  const tbody = document.getElementById('colorTableBody');
+  tbody.innerHTML = '';
+  const total = stats.totalBeads || 1;
+
+  stats.colors.forEach(color => {
+    const pct = (color.count / total * 100).toFixed(1);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${color.code}</strong></td>
+      <td>${color.count}</td>
+      <td>${pct}%</td>
+      <td>
+        <div class="bar-container">
+          <div class="bar-fill" style="width: ${pct}%; background: ${color.hex};"></div>
+        </div>
+      </td>
+      <td>
+        <span class="color-chip" style="background: ${color.hex};"></span>
+        <span style="color: var(--text-dim); font-size: 0.85rem;">${color.hex}</span>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ========================================
+// 错误提示
+// ========================================
+function showError(msg) {
+  errorMsg.textContent = msg;
+  errorMsg.classList.add('show');
+  placeholderState.style.display = '';
+}
+</script>
+
+</body>
+</html>
